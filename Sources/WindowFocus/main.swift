@@ -53,6 +53,12 @@ func visibleWindows() -> [Window] {
     }
 }
 
+@_silgen_name("_AXUIElementGetWindow")
+func AXUIElementGetWindow(
+    _ element: AXUIElement,
+    _ identifier: UnsafeMutablePointer<CGWindowID>
+) -> AXError
+
 func matchingWindow(_ target: Window) -> AXUIElement? {
     let app = AXUIElementCreateApplication(target.pid)
 
@@ -61,12 +67,10 @@ func matchingWindow(_ target: Window) -> AXUIElement? {
     ) else { return nil }
 
     return windows.first { window in
-        guard let rect = frame(window) else { return false }
+        var id: CGWindowID = 0
 
-        return abs(rect.minX - target.frame.minX) < 3
-            && abs(rect.minY - target.frame.minY) < 3
-            && abs(rect.width - target.frame.width) < 3
-            && abs(rect.height - target.frame.height) < 3
+        return AXUIElementGetWindow(window, &id) == .success
+            && id == target.id
     }
 }
 

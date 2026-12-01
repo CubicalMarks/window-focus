@@ -35,18 +35,36 @@ func scoresWindowsInTheRequestedDirection(_ direction: Direction, _ offset: CGPo
     #expect(Direction.right.score(from: source, to: below) == 90)
 }
 
-@Test func geometryIncludesTheToleranceBoundary() {
+@Test func geometryRequiresAtLeastNinetyPercentOverlap() {
     let source = CGRect(x: 0, y: 0, width: 100, height: 100)
 
-    #expect(sameGeometry(source, CGRect(x: 5, y: -5, width: 105, height: 95)))
-    #expect(!sameGeometry(source, source.offsetBy(dx: -6, dy: 0)))
-    #expect(!sameGeometry(source, CGRect(x: 0, y: 0, width: 100, height: 106)))
+    #expect(sameGeometry(source, source.offsetBy(dx: 9, dy: 0)))
+    #expect(sameGeometry(source, source.offsetBy(dx: 10, dy: 0)))
+    #expect(!sameGeometry(source, source.offsetBy(dx: 11, dy: 0)))
+}
+
+@Test func geometryUsesTheLargerWindowArea() {
+    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
+    let matching = CGRect(x: 0, y: 0, width: 90, height: 100)
+    let tooSmall = CGRect(x: 0, y: 0, width: 89, height: 100)
+
+    #expect(sameGeometry(source, matching))
+    #expect(!sameGeometry(source, tooSmall))
+    #expect(!sameGeometry(tooSmall, source))
+}
+
+@Test func geometryRejectsDisjointWindowsAndThePointer() {
+    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
+    let pointer = CGRect(origin: CGPoint(x: 50, y: 50), size: .zero)
+
+    #expect(!sameGeometry(source, source.offsetBy(dx: 101, dy: 0)))
+    #expect(!sameGeometry(pointer, source))
 }
 
 @Test func ranksDirectionalWindowsBeforeTheReversedStack() {
     let source = CGRect(x: 0, y: 0, width: 100, height: 100)
     let front = Window(pid: 1, frame: source, id: 1)
-    let back = Window(pid: 2, frame: source, id: 2)
+    let back = Window(pid: 2, frame: source.offsetBy(dx: 10, dy: 0), id: 2)
     let diagonal = Window(pid: 3, frame: source.offsetBy(dx: 50, dy: 20), id: 3)
     let aligned = Window(pid: 4, frame: source.offsetBy(dx: 70, dy: 0), id: 4)
     let opposite = Window(pid: 5, frame: source.offsetBy(dx: -50, dy: 0), id: 5)

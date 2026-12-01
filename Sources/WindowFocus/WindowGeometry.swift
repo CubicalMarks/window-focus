@@ -41,13 +41,17 @@ enum Direction: String {
 
 func sameGeometry(
     _ a: CGRect,
-    _ b: CGRect,
-    tolerance: CGFloat = 5
+    _ b: CGRect
 ) -> Bool {
-    abs(a.minX - b.minX) <= tolerance &&
-    abs(a.minY - b.minY) <= tolerance &&
-    abs(a.width - b.width) <= tolerance &&
-    abs(a.height - b.height) <= tolerance
+    let intersection = a.intersection(b)
+
+    guard !intersection.isNull else { return false }
+
+    let overlap = intersection.width * intersection.height
+    let areaA = a.width * a.height
+    let areaB = b.width * b.height
+
+    return overlap / max(areaA, areaB) >= 0.90
 }
 
 func rankedCandidates(
