@@ -3,7 +3,7 @@ import AppKit
 import CoreGraphics
 import ApplicationServices
 
-let DIRECTION_MULTIPLIER: CGFloat = 3
+let DIRECTION_MULTIPLIER: CGFloat = 2
 
 func attribute<T>(_ element: AXUIElement, _ name: String) -> T? {
     var value: CFTypeRef?
@@ -132,13 +132,17 @@ let activeElement = AXUIElementCreateApplication(
     activeApp.processIdentifier
 )
 
-guard
-    let focusedWindow: AXUIElement = attribute(
-        activeElement, kAXFocusedWindowAttribute
-    ),
-    let sourceFrame = frame(focusedWindow)
-else {
-    exit(0)
+let focusedWindow: AXUIElement? = attribute(
+    activeElement, kAXFocusedWindowAttribute
+)
+
+let sourceFrame: CGRect
+
+if let window = focusedWindow, let rect = frame(window) {
+    sourceFrame = rect
+} else {
+    let point = CGEvent(source: nil)?.location ?? .zero
+    sourceFrame = CGRect(origin: point, size: .zero)
 }
 
 let candidates = visibleWindows()
@@ -156,7 +160,7 @@ for (candidate, _) in candidates {
         continue
     }
 
-    guard !CFEqual(window, focusedWindow) else {
+    if let focusedWindow, CFEqual(window, focusedWindow) {
         continue
     }
 
