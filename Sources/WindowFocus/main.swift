@@ -1,9 +1,7 @@
-
 import AppKit
 import CoreGraphics
 import ApplicationServices
-
-let DIRECTION_MULTIPLIER: CGFloat = 2
+import Foundation
 
 func attribute<T>(_ element: AXUIElement, _ name: String) -> T? {
     var value: CFTypeRef?
@@ -29,43 +27,6 @@ func frame(_ window: AXUIElement) -> CGRect? {
     else { return nil }
 
     return CGRect(origin: p, size: s)
-}
-
-struct Window {
-    let pid: pid_t
-    let frame: CGRect
-    let id: CGWindowID
-}
-
-enum Direction: String {
-    case left, right, up, down
-
-    func score(from source: CGRect, to target: CGRect) -> CGFloat? {
-        let dx = target.midX - source.midX
-        let dy = target.midY - source.midY
-
-        let primary: CGFloat
-        let secondary: CGFloat
-
-        switch self {
-        case .left:
-            primary = -dx
-            secondary = dy
-        case .right:
-            primary = dx
-            secondary = dy
-        case .up:
-            primary = -dy
-            secondary = dx
-        case .down:
-            primary = dy
-            secondary = dx
-        }
-
-        guard primary > 1 else { return nil }
-
-        return primary + DIRECTION_MULTIPLIER * abs(secondary)
-    }
 }
 
 func visibleWindows() -> [Window] {
@@ -115,12 +76,12 @@ guard
     CommandLine.arguments.count == 2,
     let direction = Direction(rawValue: CommandLine.arguments[1])
 else {
-    fputs("Usage: window-focus left|right|up|down\n", stderr)
+    FileHandle.standardError.write(Data("Usage: window-focus left|right|up|down\n".utf8))
     exit(1)
 }
 
 guard AXIsProcessTrusted() else {
-    fputs("Accessibility permission required.\n", stderr)
+    FileHandle.standardError.write(Data("Accessibility permission required.\n".utf8))
     exit(1)
 }
 
@@ -145,17 +106,14 @@ if let window = focusedWindow, let rect = frame(window) {
     sourceFrame = CGRect(origin: point, size: .zero)
 }
 
-let candidates = visibleWindows()
-    .compactMap { window -> (Window, CGFloat)? in
-        guard let score = direction.score(
-            from: sourceFrame, to: window.frame
-        ) else { return nil }
+let candidates = rankedCandidates(
+    in: visibleWindows(),
+    from: sourceFrame,
+    toward: direction,
+    hasFocusedWindow: focusedWindow != nil
+)
 
-        return (window, score)
-    }
-    .sorted { $0.1 < $1.1 }
-
-for (candidate, _) in candidates {
+for candidate in candidates {
     guard let window = matchingWindow(candidate) else {
         continue
     }
@@ -188,4 +146,3 @@ for (candidate, _) in candidates {
 
     break
 }
-
