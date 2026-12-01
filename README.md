@@ -42,3 +42,7 @@ make test
 ```
 
 The tests cover direction scoring, window geometry, and candidate ordering without requiring Accessibility permissions.
+
+## License
+
+[MIT License](LICENSE)
