@@ -31,6 +31,17 @@ window-focus up
 window-focus down
 ```
 
+Each command moves focus in order of a specific window edge.
+
+| Command | Edge | Order |
+| --- | --- | --- |
+| `window-focus right` | Left | Left to right |
+| `window-focus left` | Right | Right to left |
+| `window-focus down` | Top | Top to bottom |
+| `window-focus up` | Bottom | Bottom to top |
+
+Windows that share an edge keep a consistent order as focus changes. At the end of the edge order, focus cycles within the current stack, where windows overlap the focused window by at least 90% of the larger window's area. If there's no stack, focus stays put.
+
 The command needs Accessibility access to focus windows. If it prints `Accessibility permission required.`, go to **System Settings → Privacy & Security → Accessibility** and enable access for the app launching it, such as your terminal or hotkey runner. [Apple's Accessibility settings guide](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac)
 
 For keyboard shortcuts, use the absolute path to the installed executable under `~/.local/bin` and pass the direction as the argument.
@@ -41,7 +52,7 @@ For keyboard shortcuts, use the absolute path to the installed executable under 
 make test
 ```
 
-The tests cover direction scoring, window geometry, and candidate ordering without requiring Accessibility permissions.
+The tests cover directional edge ordering, stack cycling, and pointer fallback without requiring Accessibility permissions.
 
 ## License
 

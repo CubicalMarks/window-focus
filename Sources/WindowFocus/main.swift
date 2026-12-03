@@ -59,6 +59,11 @@ func AXUIElementGetWindow(
     _ identifier: UnsafeMutablePointer<CGWindowID>
 ) -> AXError
 
+func windowID(_ window: AXUIElement) -> CGWindowID? {
+    var id: CGWindowID = 0
+    return AXUIElementGetWindow(window, &id) == .success ? id : nil
+}
+
 func matchingWindow(_ target: Window) -> AXUIElement? {
     let app = AXUIElementCreateApplication(target.pid)
 
@@ -66,12 +71,7 @@ func matchingWindow(_ target: Window) -> AXUIElement? {
         app, kAXWindowsAttribute
     ) else { return nil }
 
-    return windows.first { window in
-        var id: CGWindowID = 0
-
-        return AXUIElementGetWindow(window, &id) == .success
-            && id == target.id
-    }
+    return windows.first { windowID($0) == target.id }
 }
 
 // MARK: - Main
@@ -114,7 +114,7 @@ let candidates = rankedCandidates(
     in: visibleWindows(),
     from: sourceFrame,
     toward: direction,
-    hasFocusedWindow: focusedWindow != nil
+    focusedWindowID: focusedWindow.flatMap(windowID)
 )
 
 for candidate in candidates {

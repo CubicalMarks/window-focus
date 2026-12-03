@@ -2,109 +2,100 @@ import CoreGraphics
 import Testing
 @testable import WindowFocus
 
-@Test(arguments: [
-    (Direction.left, CGPoint(x: -50, y: 0)),
-    (Direction.right, CGPoint(x: 50, y: 0)),
-    (Direction.up, CGPoint(x: 0, y: -50)),
-    (Direction.down, CGPoint(x: 0, y: 50)),
-])
-func scoresWindowsInTheRequestedDirection(_ direction: Direction, _ offset: CGPoint) {
-    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
-    let target = source.offsetBy(dx: offset.x, dy: offset.y)
-    let opposite = source.offsetBy(dx: -offset.x, dy: -offset.y)
+@Test func ordersHorizontalMovementByTheRequestedEdge() {
+    let middle = Window(pid: 1, frame: CGRect(x: 0, y: 0, width: 200, height: 100), id: 1)
+    let nearLeftEdge = Window(pid: 2, frame: CGRect(x: 10, y: 400, width: 180, height: 100), id: 2)
+    let nearRightEdge = Window(pid: 3, frame: CGRect(x: 70, y: 0, width: 125, height: 100), id: 3)
+    let leftmost = Window(pid: 4, frame: CGRect(x: -150, y: 0, width: 100, height: 100), id: 4)
+    let windows = [nearRightEdge, leftmost, middle, nearLeftEdge]
 
-    #expect(direction.score(from: source, to: target) == 50)
-    #expect(direction.score(from: source, to: opposite) == nil)
+    let right = rankedCandidates(in: windows, from: middle.frame, toward: .right, focusedWindowID: middle.id)
+    let left = rankedCandidates(in: windows, from: middle.frame, toward: .left, focusedWindowID: middle.id)
+
+    #expect(right.map(\.id) == [2, 3])
+    #expect(left.map(\.id) == [3, 2, 4])
 }
 
-@Test func ignoresPrimaryOffsetsOfOnePointOrLess() {
-    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
+@Test func ordersVerticalMovementByTheRequestedEdge() {
+    let middle = Window(pid: 1, frame: CGRect(x: 0, y: 0, width: 100, height: 200), id: 1)
+    let nearTopEdge = Window(pid: 2, frame: CGRect(x: 400, y: 10, width: 100, height: 180), id: 2)
+    let nearBottomEdge = Window(pid: 3, frame: CGRect(x: 0, y: 70, width: 100, height: 125), id: 3)
+    let topmost = Window(pid: 4, frame: CGRect(x: 0, y: -150, width: 100, height: 100), id: 4)
+    let windows = [nearBottomEdge, topmost, middle, nearTopEdge]
 
-    #expect(Direction.right.score(from: source, to: source.offsetBy(dx: 1, dy: 80)) == nil)
-    #expect(Direction.right.score(from: source, to: source.offsetBy(dx: 2, dy: 0)) == 2)
+    let down = rankedCandidates(in: windows, from: middle.frame, toward: .down, focusedWindowID: middle.id)
+    let up = rankedCandidates(in: windows, from: middle.frame, toward: .up, focusedWindowID: middle.id)
+
+    #expect(down.map(\.id) == [2, 3])
+    #expect(up.map(\.id) == [3, 2, 4])
 }
 
-@Test func scoresWindowCentersAndPenalizesPerpendicularDistance() {
-    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
-    let aligned = CGRect(x: 60, y: -10, width: 120, height: 120)
-    let above = source.offsetBy(dx: 50, dy: -20)
-    let below = source.offsetBy(dx: 50, dy: 20)
+@Test func cyclesStackedWindowsWhenWindowOrderChanges() {
+    let frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+    let first = Window(pid: 1, frame: frame, id: 1)
+    let second = Window(pid: 2, frame: frame, id: 2)
+    let third = Window(pid: 3, frame: frame, id: 3)
 
-    #expect(Direction.right.score(from: source, to: aligned) == 70)
-    #expect(Direction.right.score(from: source, to: above) == 90)
-    #expect(Direction.right.score(from: source, to: below) == 90)
+    let next = rankedCandidates(in: [first, third, second], from: frame, toward: .right, focusedWindowID: first.id)
+    let afterNext = rankedCandidates(in: [second, first, third], from: frame, toward: .right, focusedWindowID: second.id)
+    let atEnd = rankedCandidates(in: [third, second, first], from: frame, toward: .right, focusedWindowID: third.id)
+
+    #expect(next.map(\.id) == [2, 3])
+    #expect(afterNext.map(\.id) == [3, 1])
+    #expect(atEnd.map(\.id) == [1, 2])
 }
 
-@Test func geometryRequiresAtLeastNinetyPercentOverlap() {
-    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
-
-    #expect(sameGeometry(source, source.offsetBy(dx: 9, dy: 0)))
-    #expect(sameGeometry(source, source.offsetBy(dx: 10, dy: 0)))
-    #expect(!sameGeometry(source, source.offsetBy(dx: 11, dy: 0)))
-}
-
-@Test func geometryUsesTheLargerWindowArea() {
-    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
-    let matching = CGRect(x: 0, y: 0, width: 90, height: 100)
-    let tooSmall = CGRect(x: 0, y: 0, width: 89, height: 100)
-
-    #expect(sameGeometry(source, matching))
-    #expect(!sameGeometry(source, tooSmall))
-    #expect(!sameGeometry(tooSmall, source))
-}
-
-@Test func geometryRejectsDisjointWindowsAndThePointer() {
-    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
-    let pointer = CGRect(origin: CGPoint(x: 50, y: 50), size: .zero)
-
-    #expect(!sameGeometry(source, source.offsetBy(dx: 101, dy: 0)))
-    #expect(!sameGeometry(pointer, source))
-}
-
-@Test func ranksDirectionalWindowsBeforeTheReversedStack() {
-    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
-    let front = Window(pid: 1, frame: source, id: 1)
-    let back = Window(pid: 2, frame: source.offsetBy(dx: 10, dy: 0), id: 2)
-    let diagonal = Window(pid: 3, frame: source.offsetBy(dx: 50, dy: 20), id: 3)
-    let aligned = Window(pid: 4, frame: source.offsetBy(dx: 70, dy: 0), id: 4)
-    let opposite = Window(pid: 5, frame: source.offsetBy(dx: -50, dy: 0), id: 5)
+@Test func prefersDirectionalWindowsBeforeCyclingTheStack() {
+    let frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+    let focused = Window(pid: 1, frame: frame, id: 1)
+    let stacked = Window(pid: 2, frame: frame.offsetBy(dx: 10, dy: 0), id: 2)
+    let behind = Window(pid: 3, frame: frame.offsetBy(dx: -11, dy: 0), id: 3)
+    let ahead = Window(pid: 4, frame: frame.offsetBy(dx: 11, dy: 0), id: 4)
 
     let ranked = rankedCandidates(
-        in: [front, back, diagonal, aligned, opposite],
-        from: source,
+        in: [stacked, behind, ahead, focused],
+        from: focused.frame,
         toward: .right,
-        hasFocusedWindow: true
+        focusedWindowID: focused.id
     )
 
-    #expect(ranked.map(\.id) == [4, 3, 2, 1])
+    #expect(ranked.map(\.id) == [4, 2])
 }
 
-@Test func skipsStackFallbackWithoutAFocusedWindow() {
-    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
-    let front = Window(pid: 1, frame: source, id: 1)
-    let back = Window(pid: 2, frame: source, id: 2)
-    let right = Window(pid: 3, frame: source.offsetBy(dx: 50, dy: 0), id: 3)
+@Test func wrapsToAnOverlappingWindowAtTheEndOfTheEdgeOrder() {
+    let frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+    let focused = Window(pid: 1, frame: frame, id: 1)
+    let stacked = Window(pid: 2, frame: frame.offsetBy(dx: -10, dy: 0), id: 2)
+    let behind = Window(pid: 3, frame: frame.offsetBy(dx: -11, dy: 0), id: 3)
 
     let ranked = rankedCandidates(
-        in: [front, back, right],
-        from: source,
+        in: [stacked, behind, focused],
+        from: focused.frame,
         toward: .right,
-        hasFocusedWindow: false
+        focusedWindowID: focused.id
     )
 
-    #expect(ranked.map(\.id) == [3])
+    #expect(ranked.map(\.id) == [2])
 }
 
-@Test func skipsStackFallbackForASingleWindow() {
-    let source = CGRect(x: 0, y: 0, width: 100, height: 100)
-    let focused = Window(pid: 1, frame: source, id: 1)
+@Test func startsAtThePointerAndStopsAtTheEnd() {
+    let left = Window(pid: 1, frame: CGRect(x: 0, y: 0, width: 100, height: 100), id: 1)
+    let right = Window(pid: 2, frame: CGRect(x: 100, y: 0, width: 100, height: 100), id: 2)
+    let onRightEdge = CGRect(origin: CGPoint(x: 100, y: 50), size: .zero)
+    let beyondBoth = CGRect(origin: CGPoint(x: 300, y: 50), size: .zero)
 
-    let ranked = rankedCandidates(
-        in: [focused],
-        from: source,
-        toward: .right,
-        hasFocusedWindow: true
-    )
+    let fromEdge = rankedCandidates(in: [right, left], from: onRightEdge, toward: .right, focusedWindowID: nil)
+    let atEnd = rankedCandidates(in: [right, left], from: beyondBoth, toward: .right, focusedWindowID: nil)
 
-    #expect(ranked.isEmpty)
+    #expect(fromEdge.map(\.id) == [2])
+    #expect(atEnd.isEmpty)
+}
+
+@Test func hasNoCandidatesWhenOnlyTheFocusedWindowIsVisible() {
+    let frame = CGRect(x: 0, y: 0, width: 100, height: 100)
+    let focused = Window(pid: 1, frame: frame, id: 1)
+
+    let candidates = rankedCandidates(in: [focused], from: frame, toward: .right, focusedWindowID: focused.id)
+
+    #expect(candidates.isEmpty)
 }
