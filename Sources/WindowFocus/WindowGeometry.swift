@@ -21,6 +21,19 @@ enum Direction: String {
             frame.minY
         }
     }
+
+    func farEdgePosition(of frame: CGRect) -> CGFloat {
+        switch self {
+        case .left:
+            -frame.minX
+        case .right:
+            frame.maxX
+        case .up:
+            -frame.minY
+        case .down:
+            frame.maxY
+        }
+    }
 }
 
 private func sameGeometry(_ a: CGRect, _ b: CGRect) -> Bool {
@@ -54,8 +67,30 @@ func rankedCandidates(
         let behind = ordered[..<index]
         let isStacked = { (window: Window) in sameGeometry(focusedFrame, window.frame) }
 
-        return ahead.filter { !isStacked($0) }
+        let focusedFarEdge = direction.farEdgePosition(of: focusedFrame)
+        let enclosing = behind.filter { window in
+            window.frame.contains(focusedFrame)
+                && direction.farEdgePosition(of: window.frame) > focusedFarEdge
+                && !isStacked(window)
+        }
+        var enclosingByDistance = enclosing.sorted {
+            direction.farEdgePosition(of: $0.frame) < direction.farEdgePosition(of: $1.frame)
+        }
+        if let nearest = enclosingByDistance.first {
+            let isInNearestStack = { (window: Window) in sameGeometry(nearest.frame, window.frame) }
+            // Enter the enclosing stack in its usual edge order.
+            enclosingByDistance = enclosing.filter(isInNearestStack)
+                + enclosingByDistance.filter { !isInNearestStack($0) }
+        }
+
+        let directional = ahead.filter { !isStacked($0) }
+        let stackInsertion = directional.firstIndex { focusedFrame.contains($0.frame) }
+            ?? directional.endIndex
+
+        return Array(directional[..<stackInsertion])
             + ahead.filter(isStacked)
+            + directional[stackInsertion...]
+            + enclosingByDistance
             + behind.filter(isStacked)
     }
 

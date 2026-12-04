@@ -78,6 +78,71 @@ import Testing
     #expect(ranked.map(\.id) == [2])
 }
 
+@Test(arguments: [
+    (Direction.right, false), (.down, false), (.left, true), (.up, true),
+])
+func reachesTheEnclosingWindowAfterTheTwoInnerWindows(
+    _ direction: Direction,
+    _ startsAtLowerRight: Bool
+) {
+    let outer = Window(pid: 1, frame: CGRect(x: 0, y: 0, width: 1200, height: 800), id: 1)
+    let upperLeft = Window(pid: 1, frame: CGRect(x: 180, y: 200, width: 540, height: 420), id: 2)
+    let lowerRight = Window(pid: 1, frame: CGRect(x: 460, y: 280, width: 540, height: 420), id: 3)
+    let windows = [lowerRight, outer, upperLeft]
+    let first = startsAtLowerRight ? lowerRight : upperLeft
+    let second = startsAtLowerRight ? upperLeft : lowerRight
+
+    let fromFirst = rankedCandidates(
+        in: windows, from: first.frame, toward: direction, focusedWindowID: first.id
+    )
+    let fromSecond = rankedCandidates(
+        in: windows, from: second.frame, toward: direction, focusedWindowID: second.id
+    )
+
+    #expect(fromFirst.map(\.id) == [second.id, outer.id])
+    #expect(fromSecond.map(\.id) == [outer.id])
+}
+
+@Test func goesToAnEnclosingWindowBeforeWrappingWithinTheStack() {
+    let frame = CGRect(x: 100, y: 100, width: 100, height: 100)
+    let focused = Window(pid: 1, frame: frame, id: 2)
+    let earlier = Window(pid: 1, frame: frame, id: 1)
+    let later = Window(pid: 1, frame: frame, id: 3)
+    let enclosing = Window(pid: 1, frame: CGRect(x: 0, y: 0, width: 300, height: 300), id: 4)
+    let ahead = Window(pid: 1, frame: frame.offsetBy(dx: 120, dy: 0), id: 5)
+    let flatRightEdge = Window(pid: 1, frame: CGRect(x: 0, y: 0, width: 200, height: 300), id: 6)
+    let partial = Window(pid: 1, frame: CGRect(x: 0, y: 120, width: 400, height: 300), id: 7)
+    let farther = Window(pid: 1, frame: CGRect(x: -50, y: 0, width: 400, height: 300), id: 8)
+
+    let ranked = rankedCandidates(
+        in: [earlier, focused, later, enclosing, ahead, flatRightEdge, partial, farther],
+        from: frame,
+        toward: .right,
+        focusedWindowID: focused.id
+    )
+
+    #expect(ranked.map(\.id) == [ahead.id, later.id, enclosing.id, farther.id, earlier.id])
+}
+
+@Test(arguments: [Direction.left, .right, .up, .down], [false, true])
+func visitsBothStackedWindowsAndTheSmallerWindow(_ direction: Direction, _ offsetStack: Bool) {
+    let firstFrame = CGRect(x: 0, y: 0, width: 1200, height: 800)
+    let secondFrame = offsetStack ? CGRect(x: 8, y: 8, width: 1180, height: 780) : firstFrame
+    let first = Window(pid: 1, frame: firstFrame, id: 1)
+    let second = Window(pid: 1, frame: secondFrame, id: 2)
+    let small = Window(pid: 1, frame: CGRect(x: 550, y: 220, width: 470, height: 350), id: 3)
+
+    #expect(rankedCandidates(
+        in: [first, small, second], from: first.frame, toward: direction, focusedWindowID: first.id
+    ).first?.id == second.id)
+    #expect(rankedCandidates(
+        in: [second, first, small], from: second.frame, toward: direction, focusedWindowID: second.id
+    ).first?.id == small.id)
+    #expect(rankedCandidates(
+        in: [small, second, first], from: small.frame, toward: direction, focusedWindowID: small.id
+    ).first?.id == first.id)
+}
+
 @Test func startsAtThePointerAndStopsAtTheEnd() {
     let left = Window(pid: 1, frame: CGRect(x: 0, y: 0, width: 100, height: 100), id: 1)
     let right = Window(pid: 2, frame: CGRect(x: 100, y: 0, width: 100, height: 100), id: 2)
